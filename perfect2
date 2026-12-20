@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบติดตามค่าส่วนกลางหมู่บ้าน</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        .tab-active {
+            border-bottom: 2px solid #059669;
+            color: #059669;
+            font-weight: 600;
+        }
+        .filter-pill-active {
+            background-color: #059669;
+            color: #ffffff;
+            border-color: #059669;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="flex items-start sm:items-center gap-3">
+                    <div class="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl shrink-0">
+                        <i data-lucide="home" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 id="village-name-display" class="text-lg sm:text-xl font-bold text-slate-800">
+                                หมู่บ้านสุขสบาย (กำลังโหลด...)
+                            </h1>
+                            <button id="edit-village-btn" class="hidden admin-only p-1 text-slate-400 hover:text-emerald-600 rounded-lg transition-colors" title="แก้ไขชื่อหมู่บ้าน">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-2 mt-0.5 text-xs sm:text-sm text-slate-500 flex-wrap">
+                            <span class="flex items-center gap-1">
+                                <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                                อัปเดตล่าสุด: <span id="last-updated-display" class="font-medium text-slate-700">-</span>
+                            </span>
+                            <span class="text-slate-300">|</span>
+                            <span id="mode-badge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                                <i data-lucide="eye" class="w-3 h-3"></i>
+                                สำหรับดูข้อมูลเท่านั้น
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Admin Auth Control -->
+                <div class="flex items-center gap-2 self-end sm:self-center">
+                    <button id="login-open-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors">
+                        <i data-lucide="shield" class="w-4 h-4"></i>
+                        เข้าสู่ระบบผู้ดูแล
+                    </button>
+                    <button id="logout-btn" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        ออกจากระบบ
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- Loading Indicator -->
+        <div id="loading-overlay" class="flex flex-col items-center justify-center py-12 text-slate-500">
+            <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mb-3"></div>
+            <p class="text-sm">กำลังเชื่อมต่อข้อมูลส่วนกลาง...</p>
+        </div>
+
+        <div id="app-content" class="hidden space-y-6">
+
+            <!-- KPI Summary Cards (Row 1: Financial) -->
+            <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <!-- Net Balance -->
+                <div class="bg-gradient-to-br from-emerald-600 to-emerald-700 text-white p-5 rounded-2xl shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-medium text-emerald-100">ยอดเงินคงเหลือสุทธิ</span>
+                        <div class="p-2 bg-white/15 rounded-lg">
+                            <i data-lucide="wallet" class="w-4 h-4 text-white"></i>
+                        </div>
+                    </div>
+                    <div class="text-3xl font-bold tracking-tight" id="kpi-balance">฿0</div>
+                    <p class="text-xs text-emerald-100 mt-1">รายรับรวม หัก รายจ่ายรวม</p>
+                </div>
+
+                <!-- Total Income -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-medium text-slate-500">รายรับรวม</span>
+                        <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
+                            <i data-lucide="trending-up" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="text-2xl font-bold text-slate-800" id="kpi-income">฿0</div>
+                    <p class="text-xs text-emerald-600 mt-1">ยอดเงินเข้าบัญชีส่วนกลาง</p>
+                </div>
+
+                <!-- Total Expense -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-medium text-slate-500">รายจ่ายรวม</span>
+                        <div class="p-2 bg-rose-50 text-rose-600 rounded-lg">
+                            <i data-lucide="trending-down" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="text-2xl font-bold text-slate-800" id="kpi-expense">฿0</div>
+                    <p class="text-xs text-rose-600 mt-1">ค่าดูแลและบำรุงรักษาส่วนกลาง</p>
+                </div>
+            </section>
+
+            <!-- KPI Summary Cards (Row 2: House Counts - Privacy Safe) -->
+            <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Eligible Houses (2+ Years) & Payment Progress -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <div>
+                            <span class="text-xs font-medium text-slate-500 block">ความคืบหน้าการจ่าย (บ้านครบเกณฑ์ 2 ปีขึ้นไป)</span>
+                            <span id="kpi-total-breakdown" class="text-[11px] text-slate-400">บ้านทั้งหมด 0 หลัง</span>
+                        </div>
+                        <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg shrink-0">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline justify-between mt-1">
+                        <div class="flex items-baseline gap-1.5">
+                            <span class="text-3xl font-bold text-slate-800" id="kpi-paid-count">0/0</span>
+                            <span class="text-sm text-slate-500">หลังจ่ายแล้ว</span>
+                        </div>
+                        <span class="text-sm font-semibold text-emerald-600" id="kpi-progress-pct">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-2.5 mt-3 overflow-hidden">
+                        <div id="kpi-progress-bar" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-2">ยังไม่จ่าย <span id="kpi-unpaid-count" class="font-semibold text-rose-600">0</span> หลัง (แสดงเฉพาะยอดสรุปเพื่อความเป็นส่วนตัว)</p>
+                </div>
+
+                <!-- Separate Card: Houses Under 2 Years (Exempt/Separated) -->
+                <div class="bg-amber-50/70 p-5 rounded-2xl border border-amber-200 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800 mb-1.5">
+                                <i data-lucide="info" class="w-3 h-3"></i>
+                                แยกกลุ่ม / ยกเว้นชั่วคราว
+                            </span>
+                            <h3 class="text-sm font-semibold text-slate-800">บ้านที่ยังไม่ถึง 2 ปี</h3>
+                        </div>
+                        <div class="p-2 bg-amber-100 text-amber-700 rounded-lg shrink-0">
+                            <i data-lucide="calendar-clock" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-baseline gap-2 mt-3">
+                        <span id="kpi-under2y-count" class="text-3xl font-bold text-amber-700">0</span>
+                        <span class="text-sm text-amber-800/80">หลัง (จากทั้งหมด <span id="kpi-all-houses-count">0</span> หลัง)</span>
+                    </div>
+                    <p class="text-xs text-amber-800/70 mt-2">แยกออกจากฐานคำนวณสัดส่วนการจ่ายค่าส่วนกลางรอบปัจจุบัน</p>
+                </div>
+            </section>
+
+            <!-- Tabs Navigation -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="flex border-b border-slate-200 overflow-x-auto">
+                    <button data-tab="transactions" class="tab-btn tab-active flex-1 min-w-[140px] py-3.5 px-4 text-sm text-center whitespace-nowrap flex items-center justify-center gap-2 transition-colors hover:bg-slate-50">
+                        <i data-lucide="receipt" class="w-4 h-4"></i>
+                        รายรับ-รายจ่าย
+                    </button>
+                    <button data-tab="updates" class="tab-btn flex-1 min-w-[140px] py-3.5 px-4 text-sm text-slate-600 text-center whitespace-nowrap flex items-center justify-center gap-2 transition-colors hover:bg-slate-50">
+                        <i data-lucide="megaphone" class="w-4 h-4"></i>
+                        อัปเดตรายสัปดาห์
+                    </button>
+                    <!-- ADMIN ONLY TAB: Residents CANNOT see this tab or its content -->
+                    <button data-tab="houses" class="hidden admin-only tab-btn flex-1 min-w-[160px] py-3.5 px-4 text-sm text-slate-600 text-center whitespace-nowrap flex items-center justify-center gap-2 transition-colors hover:bg-slate-50 bg-emerald-50/40">
+                        <i data-lucide="lock" class="w-4 h-4 text-emerald-600"></i>
+                        จัดการบ้าน (ผู้ดูแล)
+                    </button>
+                </div>
+
+                <!-- Tab 1: Transactions (Public View + Admin Controls) -->
+                <div id="tab-transactions" class="tab-panel p-4 sm:p-6 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <button data-tx-filter="all" class="tx-filter-btn filter-pill-active px-3 py-1.5 text-xs font-medium rounded-full border border-slate-200 transition-colors">ทั้งหมด</button>
+                            <button data-tx-filter="income" class="tx-filter-btn px-3 py-1.5 text-xs font-medium rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">รายรับ</button>
+                            <button data-tx-filter="expense" class="tx-filter-btn px-3 py-1.5 text-xs font-medium rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">รายจ่าย</button>
+                        </div>
+                        <button id="add-tx-btn" class="hidden admin-only inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-sm transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            เพิ่มรายการ
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-xs font-medium text-slate-500 uppercase bg-slate-50">
+                                    <th class="py-3 px-4 rounded-tl-lg whitespace-nowrap">วันที่</th>
+                                    <th class="py-3 px-4 whitespace-nowrap">ประเภท</th>
+                                    <th class="py-3 px-4">รายการ</th>
+                                    <th class="py-3 px-4 text-right whitespace-nowrap">จำนวนเงิน</th>
+                                    <th class="py-3 px-4 hidden sm:table-cell">หมายเหตุ</th>
+                                    <th class="py-3 px-4 text-center hidden admin-only rounded-tr-lg">ลบ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tx-list" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="tx-empty" class="hidden text-center py-10 text-slate-400">
+                        <i data-lucide="file-text" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+                        <p class="text-sm">ไม่มีรายการรายรับ-รายจ่ายในหมวดนี้</p>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Weekly Updates (Public View + Admin Controls) -->
+                <div id="tab-updates" class="tab-panel hidden p-4 sm:p-6 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <h2 class="text-base font-semibold text-slate-800">สรุปและอัปเดตประจำสัปดาห์</h2>
+                        <button id="add-update-btn" class="hidden admin-only inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-sm transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            โพสต์อัปเดต
+                        </button>
+                    </div>
+
+                    <div id="update-timeline" class="space-y-4 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-slate-200 hidden">
+                        <!-- Populated via JS -->
+                    </div>
+                    <div id="update-empty" class="hidden text-center py-10 text-slate-400">
+                        <i data-lucide="megaphone" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+                        <p class="text-sm">ยังไม่มีประกาศอัปเดตประจำสัปดาห์</p>
+                    </div>
+                </div>
+
+                <!-- Tab 3: House Management (STRICTLY ADMIN ONLY) -->
+                <div id="tab-houses" class="tab-panel hidden p-4 sm:p-6 space-y-4">
+                    <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl p-3 text-xs flex items-start gap-2">
+                        <i data-lucide="shield-check" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                        <span>หน้านี้มองเห็นได้เฉพาะ <strong>ผู้ดูแลระบบ</strong> เท่านั้น ลูกบ้านทั่วไปจะไม่เห็นเลขที่บ้านหรือสถานะการจ่ายรายหลัง ระบบจะนำเฉพาะตัวเลขสรุปไปแสดงในหน้าภาพรวมให้อัตโนมัติ</span>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex flex-col sm:flex-row gap-2 flex-1">
+                            <div class="relative flex-1 max-w-xs">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                                <input id="house-search" type="text" placeholder="ค้นหาบ้านเลขที่..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <select id="house-filter" class="px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                                <option value="all">ทุกหลังทั้งหมด</option>
+                                <option value="2plus">ครบ 2 ปีขึ้นไป</option>
+                                <option value="under2">ยังไม่ถึง 2 ปี</option>
+                                <option value="paid">จ่ายแล้ว</option>
+                                <option value="unpaid">ยังไม่จ่าย (ครบ 2 ปี)</option>
+                            </select>
+                        </div>
+                        <button id="add-house-btn" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-sm transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            เพิ่มบ้าน
+                        </button>
+                    </div>
+
+                    <div id="house-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <!-- Populated via JS ONLY when isAdmin === true -->
+                    </div>
+                    <div id="house-empty" class="hidden text-center py-10 text-slate-400">
+                        <i data-lucide="home" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+                        <p class="text-sm">ไม่พบข้อมูลบ้านที่ค้นหา</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-auto">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 text-center text-xs text-slate-500">
+            ระบบติดตามค่าส่วนกลางหมู่บ้านเพื่อความโปร่งใส • ลูกบ้านดูภาพรวมและรายรับ-รายจ่ายได้ทันทีโดยไม่ต้องเข้าสู่ระบบ
+        </div>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 text-sm">
+            <i id="toast-icon" data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toast-msg">บันทึกสำเร็จ</span>
+        </div>
+    </div>
+
+    <!-- Modal: Admin Login -->
+    <div id="login-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-semibold text-slate-800">เข้าสู่ระบบผู้ดูแล</h3>
+                <button class="modal-close text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="login-form" class="p-6 space-y-4">
+                <p class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                    สำหรับผู้ดูแลหมู่บ้านเท่านั้น เพื่อจัดการรายรับ-รายจ่าย อัปเดตรายสัปดาห์ และสถานะบ้านแต่ละหลัง
+                </p>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">อีเมล</label>
+                    <input type="email" id="login-email" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="admin@village.com">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">รหัสผ่าน</label>
+                    <input type="password" id="login-password" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="••••••••">
+                </div>
+                <p id="login-error" class="hidden text-xs text-rose-600"></p>
+                <div class="flex flex-col gap-2 pt-2">
+                    <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition-colors">
+                        เข้าสู่ระบบ
+                    </button>
+                    <button type="button" id="google-login-btn" class="w-full py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-medium rounded-xl transition-colors flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                        เข้าสู่ระบบด้วย Google
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Edit Village Name -->
+    <div id="village-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-semibold text-slate-800">แก้ไขข้อมูลหมู่บ้าน</h3>
+                <button class="modal-close text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="village-form" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อหมู่บ้าน</label>
+                    <input type="text" id="village-name-input" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">วันที่อัปเดตล่าสุด</label>
+                    <input type="date" id="village-date-input" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition-colors">
+                    บันทึกการเปลี่ยนแปลง
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add Transaction -->
+    <div id="tx-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-semibold text-slate-800">เพิ่มรายการรายรับ-รายจ่าย</h3>
+                <button class="modal-close text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="tx-form" class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">ประเภท</label>
+                        <select id="tx-type" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                            <option value="income">รายรับ (เงินเข้า)</option>
+                            <option value="expense">รายจ่าย (เงินออก)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">วันที่</label>
+                        <input type="date" id="tx-date" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">รายการ</label>
+                    <input type="text" id="tx-category" required placeholder="เช่น ค่าส่วนกลางรอบ ธ.ค., ค่าตัดหญ้า, ค่าไฟทาง" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">จำนวนเงิน (บาท)</label>
+                    <input type="number" id="tx-amount" min="1" step="0.01" required placeholder="0.00" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">หมายเหตุ</label>
+                    <textarea id="tx-note" rows="2" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition-colors">
+                    บันทึกรายการ
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add/Edit House (Admin Only) -->
+    <div id="house-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="house-modal-title" class="font-semibold text-slate-800">เพิ่มข้อมูลบ้าน</h3>
+                <button class="modal-close text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="house-form" class="p-6 space-y-4">
+                <input type="hidden" id="house-id">
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">บ้านเลขที่</label>
+                    <input type="text" id="house-number" required placeholder="เช่น 99/1" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">อายุบ้าน</label>
+                        <select id="house-age" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                            <option value="2plus">ครบ 2 ปีขึ้นไป</option>
+                            <option value="under2">ยังไม่ถึง 2 ปี (ยกเว้น)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">สถานะการจ่าย</label>
+                        <select id="house-status" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+                            <option value="paid">จ่ายแล้ว</option>
+                            <option value="unpaid">ยังไม่จ่าย</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">ยอดเงิน (บาท)</label>
+                        <input type="number" id="house-amount" min="0" step="1" placeholder="เช่น 1000" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">วันที่จ่าย</label>
+                        <input type="date" id="house-paydate" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">หมายเหตุ</label>
+                    <input type="text" id="house-note" placeholder="เช่น โอนเข้าบัญชีแล้ว / รอครบกำหนด" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition-colors">
+                    บันทึกข้อมูลบ้าน
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add Weekly Update -->
+    <div id="update-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-semibold text-slate-800">โพสต์อัปเดตประจำสัปดาห์</h3>
+                <button class="modal-close text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="update-form" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">วันที่</label>
+                    <input type="date" id="update-date" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">หัวข้อ</label>
+                    <input type="text" id="update-title" required placeholder="เช่น สรุปยอดประจำสัปดาห์ / ตัดหญ้าส่วนกลาง" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">รายละเอียด</label>
+                    <textarea id="update-content" rows="3" required placeholder="แจ้งรายละเอียดให้ลูกบ้านทราบ..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition-colors">
+                    โพสต์อัปเดต
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Custom Confirm Dialog -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white w-full max-w-xs rounded-2xl shadow-xl overflow-hidden p-6 text-center space-y-4">
+            <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 class="font-semibold text-slate-800">ยืนยันการลบ</h3>
+                <p id="confirm-msg" class="text-xs text-slate-500 mt-1">คุณต้องการลบรายการนี้ใช่หรือไม่?</p>
+            </div>
+            <div class="flex gap-2">
+                <button id="confirm-cancel" class="flex-1 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">ยกเลิก</button>
+                <button id="confirm-ok" class="flex-1 py-2 text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors">ลบ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK (Module) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            signInAnonymously,
+            signInWithCustomToken,
+            signInWithEmailAndPassword,
+            GoogleAuthProvider,
+            signInWithPopup,
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            setDoc,
+            addDoc,
+            updateDoc,
+            deleteDoc,
+            onSnapshot,
+            collection
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global environment variables
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(__firebase_config);
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // Demo Data (shown automatically when Firestore is empty on first load)
+        const DEMO_META = { villageName: 'หมู่บ้านเพอร์เฟค 2', lastUpdated: new Date().toISOString() };
+        const DEMO_SUMMARY = { totalHouses: 10, eligibleHouses: 7, paidHouses: 5, unpaidHouses: 2, under2YearsHouses: 3 };
+        const DEMO_TRANSACTIONS = [
+            { id: 'demo-1', date: '2026-12-18', type: 'income', category: 'ค่าส่วนกลางรอบ ธ.ค. (รวม 5 หลัง)', amount: 5000, note: 'โอนเข้าบัญชีส่วนกลาง', createdAt: 3 },
+            { id: 'demo-2', date: '2026-12-15', type: 'expense', category: 'ค่าตัดหญ้าและทำความสะอาดส่วนกลาง', amount: 1200, note: 'จ้างทีมช่างประจำเดือน', createdAt: 2 },
+            { id: 'demo-3', date: '2026-12-10', type: 'expense', category: 'ค่าไฟส่องสว่างถนนในหมู่บ้าน', amount: 650, note: 'บิลการไฟฟ้าส่วนภูมิภาค', createdAt: 1 }
+        ];
+        const DEMO_UPDATES = [
+            { id: 'demo-u1', date: '2026-12-18', title: 'อัปเดตยอดประจำสัปดาห์', content: 'ตัดหญ้าบริเวณสวนและทางเข้าเรียบร้อยแล้วครับ ยอดคงเหลือปัจจุบันสามารถดูได้จากหน้าแรกเลยครับ', createdAt: 2 },
+            { id: 'demo-u2', date: '2026-12-10', title: 'แจ้งเปลี่ยนหลอดไฟโซนท้ายซอย', content: 'ดำเนินการเปลี่ยนหลอดไฟถนนที่ดับจำนวน 2 ดวงเรียบร้อยแล้ว', createdAt: 1 }
+        ];
+        const DEMO_HOUSES = [
+            { id: 'dh-1', houseNumber: '101/1', ageGroup: '2plus', status: 'paid', amount: 1000, payDate: '2026-12-05', note: 'โอนแล้ว' },
+            { id: 'dh-2', houseNumber: '101/2', ageGroup: '2plus', status: 'paid', amount: 1000, payDate: '2026-12-06', note: 'โอนแล้ว' },
+            { id: 'dh-3', houseNumber: '101/3', ageGroup: '2plus', status: 'unpaid', amount: 1000, payDate: '', note: 'รอโอน' },
+            { id: 'dh-4', houseNumber: '101/4', ageGroup: 'under2', status: 'unpaid', amount: 0, payDate: '', note: 'ยังไม่ถึง 2 ปี' },
+            { id: 'dh-5', houseNumber: '101/5', ageGroup: 'under2', status: 'unpaid', amount: 0, payDate: '', note: 'ยังไม่ถึง 2 ปี' }
+        ];
+
+        // Application State
+        let currentUser = null;
+        let isAdmin = false;
+        let txFilter = 'all';
+        let metaData = { ...DEMO_META };
+        let publicSummary = { ...DEMO_SUMMARY };
+        let transactions = [];
+        let updates = [];
+        let houses = []; // Loaded ONLY when isAdmin === true
+        let usingDemoTx = false;
+        let usingDemoUpdates = false;
+        let confirmCallback = null;
+
+        // Helpers
+        const formatCurrency = (num) => {
+            return '฿' + Number(num || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        };
+
+        const formatThaiDate = (isoStr) => {
+            if (!isoStr || isoStr === '-') return '-';
+            try {
+                const d = new Date(isoStr);
+                if (isNaN(d.getTime())) return isoStr;
+                return d.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' });
+            } catch {
+                return isoStr;
+            }
+        };
+
+        const todayISO = () => new Date().toISOString().split('T')[0];
+
+        const showToast = (msg, isError = false) => {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            const toastIcon = document.getElementById('toast-icon');
+            toastMsg.textContent = msg;
+            toastIcon.className = isError ? 'w-4 h-4 text-rose-400' : 'w-4 h-4 text-emerald-400';
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        };
+
+        const openModal = (id) => {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        };
+
+        const closeModal = (id) => {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        };
+
+        const askConfirm = (msg, cb) => {
+            document.getElementById('confirm-msg').textContent = msg;
+            confirmCallback = cb;
+            openModal('confirm-modal');
+        };
+
+        const switchTab = (tabName) => {
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                b.classList.remove('tab-active');
+                b.classList.add('text-slate-600');
+            });
+            const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+            if (activeBtn) {
+                activeBtn.classList.add('tab-active');
+                activeBtn.classList.remove('text-slate-600');
+            }
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            const panel = document.getElementById(`tab-${tabName}`);
+            if (panel) panel.classList.remove('hidden');
+        };
+
+        // Sync aggregated house counts to PUBLIC summary doc (no house numbers exposed!)
+        const syncPublicSummaryFromHouses = async () => {
+            if (!currentUser || !isAdmin) return;
+            const totalHouses = houses.length;
+            const under2YearsHouses = houses.filter(h => h.ageGroup === 'under2').length;
+            const eligibleHouses = houses.filter(h => h.ageGroup !== 'under2').length;
+            const paidHouses = houses.filter(h => h.ageGroup !== 'under2' && h.status === 'paid').length;
+            const unpaidHouses = eligibleHouses - paidHouses;
+
+            publicSummary = { totalHouses, eligibleHouses, paidHouses, unpaidHouses, under2YearsHouses };
+            renderKPIs();
+
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'meta', 'summary'), publicSummary, { merge: true });
+            } catch (e) {
+                console.error("Failed to sync public summary:", e);
+            }
+        };
+
+        const touchLastUpdated = async (customDateISO) => {
+            if (!currentUser || !isAdmin) return;
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'meta', 'settings'), {
+                    villageName: metaData.villageName,
+                    lastUpdated: customDateISO || new Date().toISOString()
+                }, { merge: true });
+            } catch (e) {
+                console.error("Failed to update timestamp:", e);
+            }
+        };
+
+        // UI Mode Update
+        const updateModeUI = () => {
+            const adminElements = document.querySelectorAll('.admin-only');
+            const modeBadge = document.getElementById('mode-badge');
+            const loginBtn = document.getElementById('login-open-btn');
+            const logoutBtn = document.getElementById('logout-btn');
+
+            if (isAdmin) {
+                adminElements.forEach(el => el.classList.remove('hidden'));
+                modeBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700';
+                modeBadge.innerHTML = '<i data-lucide="shield-check" class="w-3 h-3"></i> โหมดผู้ดูแลระบบ';
+                loginBtn.classList.add('hidden');
+                logoutBtn.classList.remove('hidden');
+            } else {
+                adminElements.forEach(el => el.classList.add('hidden'));
+                modeBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600';
+                modeBadge.innerHTML = '<i data-lucide="eye" class="w-3 h-3"></i> สำหรับดูข้อมูลเท่านั้น';
+                loginBtn.classList.remove('hidden');
+                logoutBtn.classList.add('hidden');
+                // Ensure non-admin cannot stay on houses tab
+                const housesPanel = document.getElementById('tab-houses');
+                if (!housesPanel.classList.contains('hidden')) {
+                    switchTab('transactions');
+                }
+            }
+            lucide.createIcons();
+            renderKPIs();
+            renderTransactions();
+            renderUpdates();
+            if (isAdmin) renderHouses();
+        };
+
+        // Render Functions
+        const renderKPIs = () => {
+            const txData = usingDemoTx ? DEMO_TRANSACTIONS : transactions;
+            const totalIncome = txData.filter(t => t.type === 'income').reduce((sum, t) => sum + Number(t.amount || 0), 0);
+            const totalExpense = txData.filter(t => t.type === 'expense').reduce((sum, t) => sum + Number(t.amount || 0), 0);
+            const balance = totalIncome - totalExpense;
+
+            document.getElementById('kpi-income').textContent = formatCurrency(totalIncome);
+            document.getElementById('kpi-expense').textContent = formatCurrency(totalExpense);
+            document.getElementById('kpi-balance').textContent = formatCurrency(balance);
+
+            // House counts strictly from summary numbers
+            const total = publicSummary.totalHouses || 0;
+            const under2 = publicSummary.under2YearsHouses || 0;
+            const eligible = publicSummary.eligibleHouses || 0;
+            const paid = publicSummary.paidHouses || 0;
+            const unpaid = publicSummary.unpaidHouses || 0;
+            const pct = eligible > 0 ? Math.round((paid / eligible) * 100) : 0;
+
+            document.getElementById('kpi-total-breakdown').textContent = `บ้านทั้งหมด ${total} หลัง (ครบเกณฑ์ 2 ปีขึ้นไป ${eligible} หลัง)`;
+            document.getElementById('kpi-paid-count').textContent = `${paid}/${eligible}`;
+            document.getElementById('kpi-unpaid-count').textContent = unpaid;
+            document.getElementById('kpi-progress-bar').style.width = `${pct}%`;
+            document.getElementById('kpi-progress-pct').textContent = `${pct}%`;
+            document.getElementById('kpi-under2y-count').textContent = under2;
+            document.getElementById('kpi-all-houses-count').textContent = total;
+        };
+
+        const renderTransactions = () => {
+            const tbody = document.getElementById('tx-list');
+            const empty = document.getElementById('tx-empty');
+            tbody.innerHTML = '';
+
+            let data = usingDemoTx ? DEMO_TRANSACTIONS : transactions;
+            if (txFilter !== 'all') {
+                data = data.filter(t => t.type === txFilter);
+            }
+            const sorted = [...data].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+
+            if (sorted.length === 0) {
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            sorted.forEach(tx => {
+                const isInc = tx.type === 'income';
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-3 px-4 whitespace-nowrap text-slate-600">${formatThaiDate(tx.date)}</td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${isInc ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
+                            ${isInc ? 'รายรับ' : 'รายจ่าย'}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-slate-800 font-medium">
+                        ${tx.category || '-'}
+                        <div class="text-xs text-slate-500 font-normal sm:hidden mt-0.5">${tx.note || ''}</div>
+                    </td>
+                    <td class="py-3 px-4 text-right font-semibold whitespace-nowrap ${isInc ? 'text-emerald-600' : 'text-rose-600'}">
+                        ${isInc ? '+' : '-'}${formatCurrency(tx.amount)}
+                    </td>
+                    <td class="py-3 px-4 text-slate-500 hidden sm:table-cell">${tx.note || '-'}</td>
+                    <td class="py-3 px-4 text-center ${isAdmin && !usingDemoTx ? '' : 'hidden'}">
+                        <button class="delete-tx-btn p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition-colors" data-id="${tx.id}" title="ลบรายการ">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            tbody.querySelectorAll('.delete-tx-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.id;
+                    askConfirm('คุณต้องการลบรายการรายรับ-รายจ่ายนี้ใช่หรือไม่?', async () => {
+                        if (!currentUser || !isAdmin) return;
+                        try {
+                            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'transactions', id));
+                            await touchLastUpdated();
+                            showToast('ลบรายการเรียบร้อยแล้ว');
+                        } catch (e) {
+                            showToast('เกิดข้อผิดพลาดในการลบ', true);
+                        }
+                    });
+                });
+            });
+            lucide.createIcons();
+        };
+
+        const renderUpdates = () => {
+            const timeline = document.getElementById('update-timeline');
+            const empty = document.getElementById('update-empty');
+            timeline.innerHTML = '';
+
+            const data = usingDemoUpdates ? DEMO_UPDATES : updates;
+            const sorted = [...data].sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+
+            if (sorted.length === 0) {
+                timeline.classList.add('hidden');
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+            timeline.classList.remove('hidden');
+
+            sorted.forEach(u => {
+                const item = document.createElement('div');
+                item.className = 'relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group';
+                item.innerHTML = `
+                    <div class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-emerald-100 text-emerald-600 shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">
+                        <i data-lucide="bell" class="w-4 h-4"></i>
+                    </div>
+                    <div class="w-[calc(100%-3.5rem)] md:w-[calc(50%-2.5rem)] bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="text-xs font-medium text-emerald-600">${formatThaiDate(u.date)}</span>
+                            ${isAdmin && !usingDemoUpdates ? `
+                                <button class="delete-update-btn p-1 text-slate-400 hover:text-rose-600 rounded-lg" data-id="${u.id}" title="ลบประกาศ">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+                        <h4 class="font-semibold text-slate-800 text-sm">${u.title || ''}</h4>
+                        <p class="text-xs text-slate-600 mt-1 leading-relaxed">${u.content || ''}</p>
+                    </div>
+                `;
+                timeline.appendChild(item);
+            });
+
+            timeline.querySelectorAll('.delete-update-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.id;
+                    askConfirm('คุณต้องการลบประกาศนี้ใช่หรือไม่?', async () => {
+                        if (!currentUser || !isAdmin) return;
+                        try {
+                            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'updates', id));
+                            await touchLastUpdated();
+                            showToast('ลบประกาศเรียบร้อยแล้ว');
+                        } catch (e) {
+                            showToast('เกิดข้อผิดพลาด', true);
+                        }
+                    });
+                });
+            });
+            lucide.createIcons();
+        };
+
+        const renderHouses = () => {
+            if (!isAdmin) return;
+            const grid = document.getElementById('house-grid');
+            const empty = document.getElementById('house-empty');
+            const search = document.getElementById('house-search').value.trim().toLowerCase();
+            const filter = document.getElementById('house-filter').value;
+            grid.innerHTML = '';
+
+            let filtered = houses.filter(h => {
+                const matchSearch = (h.houseNumber || '').toLowerCase().includes(search) || (h.note || '').toLowerCase().includes(search);
+                if (!matchSearch) return false;
+                if (filter === '2plus') return h.ageGroup !== 'under2';
+                if (filter === 'under2') return h.ageGroup === 'under2';
+                if (filter === 'paid') return h.ageGroup !== 'under2' && h.status === 'paid';
+                if (filter === 'unpaid') return h.ageGroup !== 'under2' && h.status !== 'paid';
+                return true;
+            });
+
+            filtered.sort((a, b) => (a.houseNumber || '').localeCompare(b.houseNumber || '', undefined, { numeric: true }));
+
+            if (filtered.length === 0) {
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            filtered.forEach(h => {
+                const isUnder2 = h.ageGroup === 'under2';
+                const isPaid = h.status === 'paid';
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-xl border ${isUnder2 ? 'border-amber-200 bg-amber-50/40' : 'border-slate-200 bg-white'} shadow-sm flex flex-col justify-between gap-3`;
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="font-bold text-slate-800 text-base">บ้านเลขที่ ${h.houseNumber}</div>
+                            <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${isUnder2 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">
+                                    ${isUnder2 ? 'ยังไม่ถึง 2 ปี' : 'ครบ 2 ปีขึ้นไป'}
+                                </span>
+                                ${!isUnder2 ? `
+                                    <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                                        ${isPaid ? 'จ่ายแล้ว' : 'ยังไม่จ่าย'}
+                                    </span>
+                                ` : ''}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button class="edit-house-btn p-1.5 text-slate-400 hover:text-blue-600 rounded-lg" data-id="${h.id}" title="แก้ไข"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button class="delete-house-btn p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" data-id="${h.id}" title="ลบ"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+                    <div class="text-xs text-slate-500 space-y-0.5">
+                        ${h.amount ? `<div>ยอดเงิน: <span class="font-medium text-slate-700">${formatCurrency(h.amount)}</span></div>` : ''}
+                        ${h.payDate ? `<div>วันที่จ่าย: <span class="text-slate-700">${formatThaiDate(h.payDate)}</span></div>` : ''}
+                        ${h.note ? `<div>หมายเหตุ: <span class="text-slate-700">${h.note}</span></div>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                        <button class="toggle-age-btn flex-1 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white hover:bg-amber-50 text-slate-700 transition-colors" data-id="${h.id}" data-age="${h.ageGroup}">
+                            ${isUnder2 ? 'เปลี่ยนเป็น 2 ปี+' : 'เปลี่ยนเป็น < 2 ปี'}
+                        </button>
+                        ${!isUnder2 ? `
+                            <button class="toggle-status-btn flex-1 py-1.5 text-xs font-medium rounded-lg transition-colors ${isPaid ? 'bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}" data-id="${h.id}" data-status="${h.status}">
+                                ${isPaid ? 'ยังไม่จ่าย' : 'ติ๊กจ่ายแล้ว'}
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            grid.querySelectorAll('.toggle-age-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    if (!currentUser || !isAdmin) return;
+                    const id = btn.dataset.id;
+                    const newAge = btn.dataset.age === 'under2' ? '2plus' : 'under2';
+                    try {
+                        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'houses', id), { ageGroup: newAge });
+                        showToast('สลับกลุ่มอายุบ้านเรียบร้อย');
+                    } catch (e) {
+                        showToast('เกิดข้อผิดพลาด', true);
+                    }
+                });
+            });
+
+            grid.querySelectorAll('.toggle-status-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    if (!currentUser || !isAdmin) return;
+                    const id = btn.dataset.id;
+                    const newStatus = btn.dataset.status === 'paid' ? 'unpaid' : 'paid';
+                    try {
+                        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'houses', id), {
+                            status: newStatus,
+                            payDate: newStatus === 'paid' ? todayISO() : ''
+                        });
+                        showToast('อัปเดตสถานะการจ่ายเรียบร้อย');
+                    } catch (e) {
+                        showToast('เกิดข้อผิดพลาด', true);
+                    }
+                });
+            });
+
+            grid.querySelectorAll('.edit-house-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const h = houses.find(x => x.id === btn.dataset.id);
+                    if (!h) return;
+                    document.getElementById('house-modal-title').textContent = 'แก้ไขข้อมูลบ้าน';
+                    document.getElementById('house-id').value = h.id;
+                    document.getElementById('house-number').value = h.houseNumber || '';
+                    document.getElementById('house-age').value = h.ageGroup || '2plus';
+                    document.getElementById('house-status').value = h.status || 'unpaid';
+                    document.getElementById('house-amount').value = h.amount || '';
+                    document.getElementById('house-paydate').value = h.payDate || '';
+                    document.getElementById('house-note').value = h.note || '';
+                    openModal('house-modal');
+                });
+            });
+
+            grid.querySelectorAll('.delete-house-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.id;
+                    askConfirm('คุณต้องการลบข้อมูลบ้านหลังนี้ใช่หรือไม่?', async () => {
+                        if (!currentUser || !isAdmin) return;
+                        try {
+                            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'houses', id));
+                            showToast('ลบข้อมูลบ้านเรียบร้อยแล้ว');
+                        } catch (e) {
+                            showToast('เกิดข้อผิดพลาด', true);
+                        }
+                    });
+                });
+            });
+
+            lucide.createIcons();
+        };
+
+        // Firestore Listeners
+        let unsubscribers = [];
+        const startListeners = () => {
+            unsubscribers.forEach(u => u());
+            unsubscribers = [];
+            if (!currentUser) return;
+
+            // Public Meta (Village Name & Last Updated)
+            unsubscribers.push(onSnapshot(
+                doc(db, 'artifacts', appId, 'public', 'data', 'meta', 'settings'),
+                (snap) => {
+                    if (snap.exists()) metaData = snap.data();
+                    document.getElementById('village-name-display').textContent = metaData.villageName || DEMO_META.villageName;
+                    document.getElementById('last-updated-display').textContent = formatThaiDate(metaData.lastUpdated);
+                },
+                (err) => console.error("Meta error:", err)
+            ));
+
+            // Public Summary Counts (No house numbers exposed!)
+            unsubscribers.push(onSnapshot(
+                doc(db, 'artifacts', appId, 'public', 'data', 'meta', 'summary'),
+                (snap) => {
+                    if (snap.exists()) {
+                        publicSummary = snap.data();
+                    } else {
+                        publicSummary = { ...DEMO_SUMMARY };
+                    }
+                    renderKPIs();
+                },
+                (err) => console.error("Summary error:", err)
+            ));
+
+            // Public Transactions
+            unsubscribers.push(onSnapshot(
+                collection(db, 'artifacts', appId, 'public', 'data', 'transactions'),
+                (snap) => {
+                    if (snap.empty) {
+                        usingDemoTx = true;
+                        transactions = [];
+                    } else {
+                        usingDemoTx = false;
+                        transactions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    }
+                    renderKPIs();
+                    renderTransactions();
+                },
+                (err) => console.error("Tx error:", err)
+            ));
+
+            // Public Weekly Updates
+            unsubscribers.push(onSnapshot(
+                collection(db, 'artifacts', appId, 'public', 'data', 'updates'),
+                (snap) => {
+                    if (snap.empty) {
+                        usingDemoUpdates = true;
+                        updates = [];
+                    } else {
+                        usingDemoUpdates = false;
+                        updates = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    }
+                    renderUpdates();
+                },
+                (err) => console.error("Updates error:", err)
+            ));
+
+            // ADMIN ONLY: Houses List (Never subscribed or rendered for residents)
+            if (isAdmin) {
+                unsubscribers.push(onSnapshot(
+                    collection(db, 'artifacts', appId, 'public', 'data', 'houses'),
+                    (snap) => {
+                        houses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                        renderHouses();
+                        syncPublicSummaryFromHouses();
+                    },
+                    (err) => console.error("Houses error:", err)
+                ));
+            } else {
+                houses = [];
+            }
+
+            document.getElementById('loading-overlay').classList.add('hidden');
+            document.getElementById('app-content').classList.remove('hidden');
+        };
+
+        // Auth Initialization
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) {
+                console.error("Initial auth error:", err);
+                showToast("ไม่สามารถเชื่อมต่อระบบได้", true);
+            }
+        };
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                isAdmin = !user.isAnonymous && user.providerData && user.providerData.length > 0;
+                updateModeUI();
+                startListeners();
+            } else {
+                initAuth();
+            }
+        });
+
+        // Tabs Event Listeners
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // Transaction Filter Pills
+        document.querySelectorAll('.tx-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tx-filter-btn').forEach(b => {
+                    b.classList.remove('filter-pill-active');
+                    b.classList.add('text-slate-600');
+                });
+                btn.classList.add('filter-pill-active');
+                btn.classList.remove('text-slate-600');
+                txFilter = btn.dataset.txFilter;
+                renderTransactions();
+            });
+        });
+
+        // Modals Close
+        document.querySelectorAll('.modal-close').forEach(btn => {
+            btn.addEventListener('click', () => {
+                btn.closest('.fixed').classList.add('hidden');
+                btn.closest('.fixed').classList.remove('flex');
+            });
+        });
+
+        document.getElementById('confirm-cancel').addEventListener('click', () => closeModal('confirm-modal'));
+        document.getElementById('confirm-ok').addEventListener('click', () => {
+            closeModal('confirm-modal');
+            if (confirmCallback) confirmCallback();
+            confirmCallback = null;
+        });
+
+        // Auth Controls
+        document.getElementById('login-open-btn').addEventListener('click', () => {
+            document.getElementById('login-error').classList.add('hidden');
+            openModal('login-modal');
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+            try {
+                await signOut(auth);
+                showToast('ออกจากโหมดผู้ดูแลแล้ว');
+            } catch (e) {
+                showToast('เกิดข้อผิดพลาดในการออกจากระบบ', true);
+            }
+        });
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            const errEl = document.getElementById('login-error');
+            errEl.classList.add('hidden');
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                closeModal('login-modal');
+                showToast('เข้าสู่ระบบผู้ดูแลสำเร็จ');
+            } catch (err) {
+                errEl.textContent = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+                errEl.classList.remove('hidden');
+            }
+        });
+
+        document.getElementById('google-login-btn').addEventListener('click', async () => {
+            const errEl = document.getElementById('login-error');
+            errEl.classList.add('hidden');
+            try {
+                const provider = new GoogleAuthProvider();
+                await signInWithPopup(auth, provider);
+                closeModal('login-modal');
+                showToast('เข้าสู่ระบบผู้ดูแลสำเร็จ');
+            } catch (err) {
+                errEl.textContent = 'ไม่สามารถเข้าสู่ระบบด้วย Google ได้';
+                errEl.classList.remove('hidden');
+            }
+        });
+
+        // Edit Village Info
+        document.getElementById('edit-village-btn').addEventListener('click', () => {
+            document.getElementById('village-name-input').value = metaData.villageName || '';
+            document.getElementById('village-date-input').value = (metaData.lastUpdated || todayISO()).slice(0, 10);
+            openModal('village-modal');
+        });
+
+        document.getElementById('village-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser || !isAdmin) return;
+            const newName = document.getElementById('village-name-input').value.trim();
+            const newDate = document.getElementById('village-date-input').value;
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'meta', 'settings'), {
+                    villageName: newName,
+                    lastUpdated: newDate
+                }, { merge: true });
+                closeModal('village-modal');
+                showToast('อัปเดตข้อมูลหมู่บ้านเรียบร้อยแล้ว');
+            } catch (err) {
+                showToast('เกิดข้อผิดพลาด', true);
+            }
+        });
+
+        // Add Transaction
+        document.getElementById('add-tx-btn').addEventListener('click', () => {
+            document.getElementById('tx-form').reset();
+            document.getElementById('tx-date').value = todayISO();
+            openModal('tx-modal');
+        });
+
+        document.getElementById('tx-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser || !isAdmin) return;
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'transactions'), {
+                    type: document.getElementById('tx-type').value,
+                    date: document.getElementById('tx-date').value,
+                    category: document.getElementById('tx-category').value.trim(),
+                    amount: Number(document.getElementById('tx-amount').value),
+                    note: document.getElementById('tx-note').value.trim(),
+                    createdAt: Date.now()
+                });
+                await touchLastUpdated();
+                closeModal('tx-modal');
+                showToast('บันทึกรายการเรียบร้อยแล้ว');
+            } catch (err) {
+                showToast('เกิดข้อผิดพลาดในการบันทึก', true);
+            }
+        });
+
+        // Add/Edit House
+        document.getElementById('add-house-btn').addEventListener('click', () => {
+            document.getElementById('house-modal-title').textContent = 'เพิ่มข้อมูลบ้าน';
+            document.getElementById('house-form').reset();
+            document.getElementById('house-id').value = '';
+            openModal('house-modal');
+        });
+
+        document.getElementById('house-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser || !isAdmin) return;
+            const id = document.getElementById('house-id').value;
+            const payload = {
+                houseNumber: document.getElementById('house-number').value.trim(),
+                ageGroup: document.getElementById('house-age').value,
+                status: document.getElementById('house-status').value,
+                amount: Number(document.getElementById('house-amount').value || 0),
+                payDate: document.getElementById('house-paydate').value || '',
+                note: document.getElementById('house-note').value.trim()
+            };
+            try {
+                if (id) {
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'houses', id), payload);
+                    showToast('แก้ไขข้อมูลบ้านเรียบร้อยแล้ว');
+                } else {
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'houses'), payload);
+                    showToast('เพิ่มข้อมูลบ้านเรียบร้อยแล้ว');
+                }
+                await touchLastUpdated();
+                closeModal('house-modal');
+            } catch (err) {
+                showToast('เกิดข้อผิดพลาดในการบันทึก', true);
+            }
+        });
+
+        document.getElementById('house-search').addEventListener('input', renderHouses);
+        document.getElementById('house-filter').addEventListener('change', renderHouses);
+
+        // Add Weekly Update
+        document.getElementById('add-update-btn').addEventListener('click', () => {
+            document.getElementById('update-form').reset();
+            document.getElementById('update-date').value = todayISO();
+            openModal('update-modal');
+        });
+
+        document.getElementById('update-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser || !isAdmin) return;
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'updates'), {
+                    date: document.getElementById('update-date').value,
+                    title: document.getElementById('update-title').value.trim(),
+                    content: document.getElementById('update-content').value.trim(),
+                    createdAt: Date.now()
+                });
+                await touchLastUpdated();
+                closeModal('update-modal');
+                showToast('โพสต์อัปเดตเรียบร้อยแล้ว');
+            } catch (err) {
+                showToast('เกิดข้อผิดพลาดในการโพสต์', true);
+            }
+        });
+
+        // Init
+        lucide.createIcons();
+        initAuth();
+    </script>
+</body>
+</html>
